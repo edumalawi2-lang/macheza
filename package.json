@@ -12,7 +12,6 @@
     "@hookform/resolvers": "latest",
     "@supabase/ssr": "latest",
     "@supabase/supabase-js": "latest",
-    "lightningcss-win32-x64-msvc": "^1.33.0",
     "lucide-react": "latest",
     "next": "16.5.3",
     "react": "latest",
@@ -24,5 +23,8 @@
   "devDependencies": {
     "@tailwindcss/postcss": "latest",
     "tailwindcss": "latest"
+  },
+  "optionalDependencies": {
+    "lightningcss-win32-x64-msvc": "^1.33.0"
   }
 }
