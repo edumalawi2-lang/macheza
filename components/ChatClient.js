@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import {
   ArrowLeft,
   CheckCheck,
+  Keyboard,
   Mic,
   MoreVertical,
   Paperclip,
   Send,
   Smile,
+  Wifi,
   X
 } from "lucide-react";
 import { getDeviceMedia, saveDeviceMedia } from "@/lib/local-media";
@@ -24,11 +26,32 @@ export default function ChatClient({ conversation, initialMessages, profile }) {
   const [uploading, setUploading] = useState(false);
   const [viewOnce, setViewOnce] = useState(false);
   const [replyTo, setReplyTo] = useState(null);
+  const [toast, setToast] = useState(null);
   const fileRef = useRef(null);
   const typingTimerRef = useRef(null);
   const channelRef = useRef(null);
   const typingSentRef = useRef(false);
   const messagesEndRef = useRef(null);
+
+  const showToast = useCallback((message, kind) => {
+    const nextToast = { message, kind };
+    setToast(nextToast);
+    sessionStorage.setItem(
+      `mudzi-chat-toast:${conversation.id}`,
+      JSON.stringify(nextToast)
+    );
+  }, [conversation.id]);
+
+  useEffect(() => {
+    const saved = sessionStorage.getItem(`mudzi-chat-toast:${conversation.id}`);
+    if (saved) {
+      try {
+        setToast(JSON.parse(saved));
+      } catch {
+        sessionStorage.removeItem(`mudzi-chat-toast:${conversation.id}`);
+      }
+    }
+  }, [conversation.id]);
 
   useEffect(() => {
     setMessages(initialMessages);
@@ -75,6 +98,7 @@ export default function ChatClient({ conversation, initialMessages, profile }) {
       )
       .on("broadcast", { event: "typing" }, ({ payload }) => {
         if (payload.userId === profile.id) return;
+        showToast(`${payload.name || "Someone"} is typing...`, "typing");
         setTypingUsers((current) =>
           current.some((item) => item.userId === payload.userId)
             ? current
@@ -88,11 +112,19 @@ export default function ChatClient({ conversation, initialMessages, profile }) {
       })
       .on("presence", { event: "sync" }, () => {
         const presence = channel.presenceState();
-        setOnlineUsers(
-          Object.values(presence)
+        const peers = Object.values(presence)
             .flat()
-            .filter((item) => item.user_id !== profile.id)
-        );
+            .filter((item) => item.user_id !== profile.id);
+        setOnlineUsers(peers);
+        if (peers[0]) {
+          showToast(`${peers[0].name || "A contact"} is online`, "online");
+        }
+      })
+      .on("presence", { event: "join" }, ({ joins }) => {
+        const peer = Object.values(joins || {})
+          .flat()
+          .find((item) => item.user_id !== profile.id);
+        if (peer) showToast(`${peer.name || "A contact"} is online`, "online");
       })
       .subscribe(async (status) => {
         if (status === "SUBSCRIBED") {
@@ -109,7 +141,7 @@ export default function ChatClient({ conversation, initialMessages, profile }) {
       channelRef.current = null;
       supabase.removeChannel(channel);
     };
-  }, [conversation, profile.id, profile.name, supabase]);
+  }, [conversation, profile.id, profile.name, showToast, supabase]);
 
   useEffect(() => {
     let active = true;
@@ -258,6 +290,12 @@ export default function ChatClient({ conversation, initialMessages, profile }) {
   return (
     <section className="chat-main">
       <div className="chat-window">
+        {toast && (
+          <div className={`chat-toast ${toast.kind}`} role="status" aria-live="polite">
+            {toast.kind === "typing" ? <Keyboard size={18} /> : <Wifi size={18} />}
+            <span>{toast.message}</span>
+          </div>
+        )}
         <header className="chat-header">
           <a className="chat-back" href="/dm?conversation=none" aria-label="Back to chats">
             <ArrowLeft size={21} />

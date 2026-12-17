@@ -622,7 +622,8 @@ img, video { max-width: 100%; }
 .dm-chat .chat-window {
   height: 100dvh;
 }
-.global-toast {
+.global-toast,
+.chat-toast {
   top: 68px;
 }
 .dm-chat .messages {
@@ -657,7 +658,8 @@ img, video { max-width: 100%; }
 
 .chat-main { min-height: 100vh; display: grid; place-items: center; padding: 1.2rem; }
 .chat-window { width: min(900px, 100%); min-height: calc(100vh - 2.4rem); border-radius: 24px; overflow: hidden; display: grid; grid-template-rows: auto 1fr auto; }
-.global-toast {
+.global-toast,
+.chat-toast {
   position: fixed;
   top: 78px;
   left: 50%;
@@ -678,8 +680,10 @@ img, video { max-width: 100%; }
   transform: translateX(-50%);
   animation: chat-toast-in .22s ease-out;
 }
-.global-toast.online svg { color: #25d366; }
-.global-toast.typing svg { color: #8bb8ff; }
+.global-toast.online svg,
+.chat-toast.online svg { color: #25d366; }
+.global-toast.typing svg,
+.chat-toast.typing svg { color: #8bb8ff; }
 @keyframes chat-toast-in {
   from { opacity: 0; transform: translate(-50%, -8px); }
   to { opacity: 1; transform: translate(-50%, 0); }
