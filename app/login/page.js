@@ -10,14 +10,13 @@ export default function LoginPage() {
       action={signIn}
       footer={
         <div className="auth-links">
-          <Link href="/forgot-password">Forgot password?</Link>
           <Link href="/register">Create account</Link>
         </div>
       }
     >
       <div className="field">
-        <label htmlFor="email">Email</label>
-        <input id="email" name="email" type="email" autoComplete="email" required />
+        <label htmlFor="username">Username</label>
+        <input id="username" name="username" autoComplete="username" pattern="[A-Za-z0-9_]{3,32}" required />
       </div>
       <div className="field">
         <label htmlFor="password">Password</label>

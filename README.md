@@ -24,7 +24,7 @@ This folder is the modern Next.js migration of the existing PHP/Mysql MUDZI appl
 
 2. Create a Supabase project.
 3. Copy `.env.example` to `.env.local` and fill in the project URL, anon key and service-role key.
-4. Execute `supabase/migrations/001_initial_schema.sql`, `002_rls.sql` and `003_storage.sql` in the Supabase SQL Editor.
+4. Execute `supabase/all-in-one.sql` in the Supabase SQL Editor. It is safe to run again; existing tables, policies, buckets, and constraints are updated instead of duplicated.
 5. Enable Email auth and configure the redirect URL:
 
    ```text

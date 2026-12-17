@@ -3,43 +3,62 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient, findAuthUserByUsername } from "@/lib/supabase/admin";
 import { signInSchema, signUpSchema } from "@/lib/validation";
 
 export async function signIn(formData) {
   const input = signInSchema.parse({
-    email: formData.get("email"),
+    username: formData.get("username"),
     password: formData.get("password")
   });
+  const authUser = await findAuthUserByUsername(input.username);
+  if (!authUser?.email) throw new Error("Username or password is incorrect");
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword(input);
-  if (error) throw new Error(error.message);
+  const { error } = await supabase.auth.signInWithPassword({
+    email: authUser.email,
+    password: input.password
+  });
+  if (error) throw new Error("Username or password is incorrect");
   redirect("/messages");
 }
 
 export async function signUp(formData) {
   const input = signUpSchema.parse({
-    email: formData.get("email"),
     password: formData.get("password"),
     username: formData.get("username"),
-    name: formData.get("name")
+    email: formData.get("email") || ""
   });
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.signUp({
-    email: input.email,
+  const existingUser = await findAuthUserByUsername(input.username);
+  if (existingUser) throw new Error("That username is already in use");
+
+  const admin = createAdminClient();
+  const accountEmail = input.email ||
+    `mudzi-${crypto.randomUUID()}@mudzi.invalid`;
+  const { data, error } = await admin.auth.admin.createUser({
+    email: accountEmail,
     password: input.password,
-    options: {
-      data: { username: input.username, name: input.name }
+    email_confirm: true,
+    user_metadata: {
+      username: input.username,
+      name: input.username
     }
   });
-  if (error) throw new Error(error.message);
-  if (data.user) {
-    await supabase.from("profiles").upsert({
-      id: data.user.id,
-      username: input.username,
-      name: input.name
-    });
-  }
-  redirect("/verify-email");
+  if (error || !data.user) throw new Error(error?.message || "Account creation failed");
+
+  const { error: profileError } = await admin.from("profiles").upsert({
+    id: data.user.id,
+    username: input.username,
+    name: input.username
+  });
+  if (profileError) throw new Error("Account was created, but profile setup failed");
+
+  const supabase = await createClient();
+  const { error: signInError } = await supabase.auth.signInWithPassword({
+    email: accountEmail,
+    password: input.password,
+  });
+  if (signInError) throw new Error("Account was created, but sign-in failed");
+  redirect("/messages");
 }
 
 export async function signOut() {

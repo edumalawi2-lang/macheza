@@ -395,6 +395,7 @@ img, video { max-width: 100%; }
 }
 .auth-links { display: flex; justify-content: space-between; gap: 1rem; margin-top: 1rem; color: var(--blue-dark); font-size: .9rem; }
 .check-field { display: flex; align-items: center; gap: .55rem; }
+.optional-label { color: var(--muted); font-weight: 500; }
 
 .app-shell {
   min-height: 100vh;

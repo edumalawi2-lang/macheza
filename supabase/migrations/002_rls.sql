@@ -30,6 +30,24 @@ alter table public.ai_messages enable row level security;
 alter table public.push_subscriptions enable row level security;
 alter table public.social_connections enable row level security;
 
+do $$
+declare
+  policy_record record;
+begin
+  for policy_record in
+    select policyname, tablename
+    from pg_policies
+    where schemaname = 'public'
+  loop
+    execute format(
+      'drop policy if exists %I on public.%I',
+      policy_record.policyname,
+      policy_record.tablename
+    );
+  end loop;
+end;
+$$;
+
 create or replace function public.is_conversation_member(conversation_uuid uuid)
 returns boolean
 language sql
@@ -48,6 +66,24 @@ $$;
 revoke all on function public.is_conversation_member(uuid) from public;
 grant execute on function public.is_conversation_member(uuid) to authenticated;
 
+create or replace function public.is_conversation_creator(conversation_uuid uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.conversations
+    where id = conversation_uuid
+      and created_by = auth.uid()
+  );
+$$;
+
+revoke all on function public.is_conversation_creator(uuid) from public;
+grant execute on function public.is_conversation_creator(uuid) to authenticated;
+
 create policy "profiles read" on public.profiles for select using (true);
 create policy "profiles update own" on public.profiles for update using (id=auth.uid());
 create policy "profiles insert own" on public.profiles for insert with check (id=auth.uid());
@@ -63,11 +99,11 @@ create policy "conversation membership read" on public.conversation_members for 
   user_id=auth.uid() or public.is_conversation_member(conversation_id)
 );
 create policy "conversation read" on public.conversations for select using (
-  public.is_conversation_member(id)
+  public.is_conversation_member(id) or created_by=auth.uid()
 );
 create policy "conversation create" on public.conversations for insert with check (created_by=auth.uid());
 create policy "membership insert" on public.conversation_members for insert with check (
-  exists(select 1 from public.conversations c where c.id=conversation_id and c.created_by=auth.uid())
+  public.is_conversation_creator(conversation_id)
 );
 
 create policy "messages read" on public.messages for select using (

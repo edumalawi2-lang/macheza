@@ -1,6 +1,6 @@
 create extension if not exists pgcrypto;
 
-create table public.profiles (
+create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   username text unique not null check (username ~ '^[A-Za-z0-9_]{3,32}$'),
   name text not null check (char_length(name) between 1 and 60),
@@ -14,7 +14,7 @@ create table public.profiles (
   created_at timestamptz not null default now()
 );
 
-create table public.privacy_settings (
+create table if not exists public.privacy_settings (
   user_id uuid primary key references public.profiles(id) on delete cascade,
   last_seen_visibility text not null default 'contacts',
   online_visibility text not null default 'same_as_last_seen',
@@ -27,7 +27,7 @@ create table public.privacy_settings (
   updated_at timestamptz not null default now()
 );
 
-create table public.friendships (
+create table if not exists public.friendships (
   id uuid primary key default gen_random_uuid(),
   user_a uuid not null references public.profiles(id) on delete cascade,
   user_b uuid not null references public.profiles(id) on delete cascade,
@@ -36,7 +36,7 @@ create table public.friendships (
   check (user_a < user_b)
 );
 
-create table public.friend_requests (
+create table if not exists public.friend_requests (
   id uuid primary key default gen_random_uuid(),
   from_user uuid not null references public.profiles(id) on delete cascade,
   to_user uuid not null references public.profiles(id) on delete cascade,
@@ -46,24 +46,24 @@ create table public.friend_requests (
   unique (from_user,to_user)
 );
 
-create table public.user_blocks (
+create table if not exists public.user_blocks (
   blocker_id uuid not null references public.profiles(id) on delete cascade,
   blocked_id uuid not null references public.profiles(id) on delete cascade,
   blocked_at timestamptz not null default now(),
   primary key (blocker_id,blocked_id)
 );
 
-create table public.conversations (
+create table if not exists public.conversations (
   id uuid primary key default gen_random_uuid(),
   type text not null default 'direct' check (type in ('direct','group')),
   name text,
   description text,
   photo_url text,
-  created_by uuid references public.profiles(id),
+  created_by uuid references public.profiles(id) on delete set null,
   created_at timestamptz not null default now()
 );
 
-create table public.conversation_members (
+create table if not exists public.conversation_members (
   conversation_id uuid not null references public.conversations(id) on delete cascade,
   user_id uuid not null references public.profiles(id) on delete cascade,
   role text not null default 'member' check (role in ('admin','member')),
@@ -72,15 +72,15 @@ create table public.conversation_members (
   primary key (conversation_id,user_id)
 );
 
-create table public.messages (
+create table if not exists public.messages (
   id uuid primary key default gen_random_uuid(),
   conversation_id uuid not null references public.conversations(id) on delete cascade,
-  sender_id uuid not null references public.profiles(id),
+  sender_id uuid not null references public.profiles(id) on delete cascade,
   body text not null check (char_length(body) <= 4000),
   attachment_url text,
   attachment_kind text,
-  reply_to uuid references public.messages(id),
-  forwarded_from uuid references public.messages(id),
+  reply_to uuid references public.messages(id) on delete set null,
+  forwarded_from uuid references public.messages(id) on delete set null,
   view_once boolean not null default false,
   expires_at timestamptz,
   delivered_at timestamptz,
@@ -90,7 +90,7 @@ create table public.messages (
   created_at timestamptz not null default now()
 );
 
-create table public.message_reactions (
+create table if not exists public.message_reactions (
   message_id uuid not null references public.messages(id) on delete cascade,
   user_id uuid not null references public.profiles(id) on delete cascade,
   reaction text not null,
@@ -98,7 +98,7 @@ create table public.message_reactions (
   primary key (message_id,user_id)
 );
 
-create table public.message_receipts (
+create table if not exists public.message_receipts (
   message_id uuid not null references public.messages(id) on delete cascade,
   user_id uuid not null references public.profiles(id) on delete cascade,
   delivered_at timestamptz,
@@ -106,22 +106,22 @@ create table public.message_receipts (
   primary key (message_id,user_id)
 );
 
-create table public.message_media_views (
+create table if not exists public.message_media_views (
   message_id uuid not null references public.messages(id) on delete cascade,
   viewer_id uuid not null references public.profiles(id) on delete cascade,
   viewed_at timestamptz not null default now(),
   primary key (message_id,viewer_id)
 );
 
-create table public.pinned_messages (
+create table if not exists public.pinned_messages (
   conversation_id uuid not null references public.conversations(id) on delete cascade,
   message_id uuid not null references public.messages(id) on delete cascade,
-  pinned_by uuid not null references public.profiles(id),
+  pinned_by uuid not null references public.profiles(id) on delete cascade,
   pinned_at timestamptz not null default now(),
   primary key (conversation_id,message_id)
 );
 
-create table public.chat_customizations (
+create table if not exists public.chat_customizations (
   user_id uuid not null references public.profiles(id) on delete cascade,
   conversation_id uuid not null references public.conversations(id) on delete cascade,
   background_url text,
@@ -131,32 +131,32 @@ create table public.chat_customizations (
   primary key (user_id,conversation_id)
 );
 
-create table public.chat_archives (
+create table if not exists public.chat_archives (
   user_id uuid not null references public.profiles(id) on delete cascade,
   conversation_id uuid not null references public.conversations(id) on delete cascade,
   archived_at timestamptz not null default now(),
   primary key (user_id,conversation_id)
 );
 
-create table public.stories (
+create table if not exists public.stories (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles(id) on delete cascade,
   body text not null default '',
   media_url text,
-  shared_from uuid references public.stories(id),
+  shared_from uuid references public.stories(id) on delete set null,
   share_caption text not null default '',
   expires_at timestamptz not null default (now() + interval '24 hours'),
   created_at timestamptz not null default now()
 );
 
-create table public.story_views (
+create table if not exists public.story_views (
   story_id uuid not null references public.stories(id) on delete cascade,
   viewer_id uuid not null references public.profiles(id) on delete cascade,
   viewed_at timestamptz not null default now(),
   primary key (story_id,viewer_id)
 );
 
-create table public.posts (
+create table if not exists public.posts (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles(id) on delete cascade,
   body text not null,
@@ -166,7 +166,7 @@ create table public.posts (
   created_at timestamptz not null default now()
 );
 
-create table public.post_likes (
+create table if not exists public.post_likes (
   post_id uuid not null references public.posts(id) on delete cascade,
   user_id uuid not null references public.profiles(id) on delete cascade,
   reaction text not null default 'like',
@@ -174,16 +174,16 @@ create table public.post_likes (
   primary key (post_id,user_id)
 );
 
-create table public.post_comments (
+create table if not exists public.post_comments (
   id uuid primary key default gen_random_uuid(),
   post_id uuid not null references public.posts(id) on delete cascade,
   user_id uuid not null references public.profiles(id) on delete cascade,
-  parent_id uuid references public.post_comments(id),
+  parent_id uuid references public.post_comments(id) on delete set null,
   body text not null,
   created_at timestamptz not null default now()
 );
 
-create table public.post_shares (
+create table if not exists public.post_shares (
   id uuid primary key default gen_random_uuid(),
   post_id uuid not null references public.posts(id) on delete cascade,
   user_id uuid not null references public.profiles(id) on delete cascade,
@@ -191,7 +191,7 @@ create table public.post_shares (
   created_at timestamptz not null default now()
 );
 
-create table public.market_listings (
+create table if not exists public.market_listings (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles(id) on delete cascade,
   title text not null,
@@ -203,7 +203,7 @@ create table public.market_listings (
   created_at timestamptz not null default now()
 );
 
-create table public.notifications (
+create table if not exists public.notifications (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles(id) on delete cascade,
   type text not null,
@@ -214,7 +214,7 @@ create table public.notifications (
   created_at timestamptz not null default now()
 );
 
-create table public.support_reports (
+create table if not exists public.support_reports (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles(id) on delete cascade,
   category text not null,
@@ -224,7 +224,7 @@ create table public.support_reports (
   created_at timestamptz not null default now()
 );
 
-create table public.group_polls (
+create table if not exists public.group_polls (
   id uuid primary key default gen_random_uuid(),
   conversation_id uuid not null references public.conversations(id) on delete cascade,
   message_id uuid references public.messages(id) on delete cascade,
@@ -232,13 +232,13 @@ create table public.group_polls (
   created_at timestamptz not null default now()
 );
 
-create table public.group_poll_options (
+create table if not exists public.group_poll_options (
   id uuid primary key default gen_random_uuid(),
   poll_id uuid not null references public.group_polls(id) on delete cascade,
   label text not null
 );
 
-create table public.group_poll_votes (
+create table if not exists public.group_poll_votes (
   poll_id uuid not null references public.group_polls(id) on delete cascade,
   option_id uuid not null references public.group_poll_options(id) on delete cascade,
   user_id uuid not null references public.profiles(id) on delete cascade,
@@ -246,14 +246,14 @@ create table public.group_poll_votes (
   primary key (poll_id,user_id)
 );
 
-create table public.typing_indicators (
+create table if not exists public.typing_indicators (
   conversation_id uuid not null references public.conversations(id) on delete cascade,
   user_id uuid not null references public.profiles(id) on delete cascade,
   updated_at timestamptz not null default now(),
   primary key (conversation_id,user_id)
 );
 
-create table public.call_sessions (
+create table if not exists public.call_sessions (
   id uuid primary key default gen_random_uuid(),
   conversation_id uuid not null references public.conversations(id) on delete cascade,
   initiated_by uuid not null references public.profiles(id) on delete cascade,
@@ -263,7 +263,7 @@ create table public.call_sessions (
   ended_at timestamptz
 );
 
-create table public.ai_messages (
+create table if not exists public.ai_messages (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles(id) on delete cascade,
   role text not null check (role in ('user','assistant')),
@@ -271,7 +271,7 @@ create table public.ai_messages (
   created_at timestamptz not null default now()
 );
 
-create table public.push_subscriptions (
+create table if not exists public.push_subscriptions (
   endpoint_hash text primary key,
   user_id uuid not null references public.profiles(id) on delete cascade,
   endpoint text not null,
@@ -280,7 +280,7 @@ create table public.push_subscriptions (
   created_at timestamptz not null default now()
 );
 
-create table public.social_connections (
+create table if not exists public.social_connections (
   user_id uuid not null references public.profiles(id) on delete cascade,
   provider text not null check (provider in ('facebook','instagram')),
   provider_user_id text not null,
@@ -291,9 +291,9 @@ create table public.social_connections (
   primary key (user_id,provider)
 );
 
-create index conversations_members_user_idx on public.conversation_members(user_id);
-create index messages_conversation_created_idx on public.messages(conversation_id,created_at desc);
-create index friend_requests_to_status_idx on public.friend_requests(to_user,status);
-create index notifications_user_created_idx on public.notifications(user_id,created_at desc);
-create index posts_feed_idx on public.posts(created_at desc);
-create index stories_expiry_idx on public.stories(expires_at);
+create index if not exists conversations_members_user_idx on public.conversation_members(user_id);
+create index if not exists messages_conversation_created_idx on public.messages(conversation_id,created_at desc);
+create index if not exists friend_requests_to_status_idx on public.friend_requests(to_user,status);
+create index if not exists notifications_user_created_idx on public.notifications(user_id,created_at desc);
+create index if not exists posts_feed_idx on public.posts(created_at desc);
+create index if not exists stories_expiry_idx on public.stories(expires_at);

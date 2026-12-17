@@ -10,9 +10,8 @@ export default function RegisterPage() {
       action={signUp}
       footer={<div className="auth-links"><Link href="/login">Already have an account?</Link></div>}
     >
-      <div className="field"><label htmlFor="name">Full name</label><input id="name" name="name" required /></div>
       <div className="field"><label htmlFor="username">Username</label><input id="username" name="username" pattern="[A-Za-z0-9_]{3,32}" required /></div>
-      <div className="field"><label htmlFor="email">Email</label><input id="email" name="email" type="email" required /></div>
+      <div className="field"><label htmlFor="email">Email <span className="optional-label">(optional)</span></label><input id="email" name="email" type="email" autoComplete="email" /></div>
       <div className="field"><label htmlFor="password">Password</label><input id="password" name="password" type="password" minLength={6} required /></div>
     </AuthCard>
   );
