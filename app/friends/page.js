@@ -1,4 +1,5 @@
 import ModulePage from "@/components/ModulePage";
+import DeviceMedia from "@/components/DeviceMedia";
 import { createClient } from "@/lib/supabase/server";
 import { createDirectConversation, sendFriendRequest } from "@/app/module-actions";
 
@@ -17,7 +18,7 @@ export default async function FriendsPage() {
         {people?.map((person) => (
           <article className="tile" key={person.id}>
             {person.avatar_url
-              ? <img className="contact-avatar" src={person.avatar_url} alt="" />
+              ? <DeviceMedia src={person.avatar_url} storageKey={person.avatar_url} alt="" className="contact-avatar" />
               : <div className="contact-avatar contact-avatar-fallback">{person.name?.slice(0, 1)?.toUpperCase()}</div>}
             <h3>{person.name}</h3><p>@{person.username}</p>
             <form action={createDirectConversation}><input type="hidden" name="user_id" value={person.id} /><button className="btn secondary" type="submit">Message</button></form>

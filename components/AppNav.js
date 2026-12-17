@@ -12,7 +12,8 @@ import {
   Newspaper,
   Store,
   CircleUserRound,
-  Phone
+  Phone,
+  FolderOpen
 } from "lucide-react";
 
 const links = [
@@ -23,6 +24,7 @@ const links = [
   ["/posts", Newspaper, "Posts"],
   ["/market", Store, "Market"],
   ["/calls", Phone, "Calls"],
+  ["/media", FolderOpen, "Media"],
   ["/ai", Bot, "AI"],
   ["/settings", Settings, "Settings"]
 ];

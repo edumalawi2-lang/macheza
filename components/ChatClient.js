@@ -96,13 +96,7 @@ export default function ChatClient({ conversation, initialMessages, profile }) {
           nextUrls[key] = URL.createObjectURL(cached);
           continue;
         }
-        let url = key;
-        if (!/^https?:\/\//i.test(key)) {
-          const { data } = await supabase.storage
-            .from("chat-media")
-            .createSignedUrl(key, 3600);
-          url = data?.signedUrl || "";
-        }
+        let url = /^https?:\/\//i.test(key) ? key : "";
         if (url) {
           const response = await fetch(url);
           if (response.ok) {
@@ -160,15 +154,7 @@ export default function ChatClient({ conversation, initialMessages, profile }) {
     let attachmentKind = null;
     const file = fileRef.current?.files?.[0];
     if (file) {
-      const path = `${profile.id}/${conversation.id}/${crypto.randomUUID()}-${file.name}`;
-      const { error: uploadError } = await supabase.storage
-        .from("chat-media")
-        .upload(path, file, { cacheControl: "3600", upsert: false });
-      if (uploadError) {
-        setUploading(false);
-        setBody(text);
-        return;
-      }
+      const path = `chat/${profile.id}/${conversation.id}/${crypto.randomUUID()}-${file.name}`;
       attachmentUrl = path;
       attachmentKind = file.type || "file";
       await saveDeviceMedia(path, file);

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import ModulePage from "@/components/ModulePage";
+import DeviceMedia from "@/components/DeviceMedia";
 import { createClient } from "@/lib/supabase/server";
 
 export default async function ProfilePage() {
@@ -19,7 +20,7 @@ export default async function ProfilePage() {
     <ModulePage active="/settings" title="My profile" description="Your public profile and account overview.">
       <div className="profile-hero">
         {profile?.avatar_url
-          ? <img className="profile-avatar" src={profile.avatar_url} alt={`${profile.name}'s profile`} />
+          ? <DeviceMedia src={profile.avatar_url} storageKey={profile.avatar_url} alt={`${profile.name}'s profile`} className="profile-avatar" />
           : <div className="avatar">{profile?.name?.slice(0, 1)?.toUpperCase() || "M"}</div>}
         <div><h2>{profile?.name}</h2><p>@{profile?.username}</p><p>{profile?.status || "No status yet"}</p></div>
       </div>

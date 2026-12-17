@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { getDeviceMedia, saveDeviceMedia } from "@/lib/local-media";
 
-export default function DeviceMedia({ src, storageKey, kind = "image", alt = "" }) {
+export default function DeviceMedia({ src, storageKey, kind = "image", alt = "", className = "" }) {
   const [resolvedSrc, setResolvedSrc] = useState(src);
 
   useEffect(() => {
@@ -31,7 +31,7 @@ export default function DeviceMedia({ src, storageKey, kind = "image", alt = "" 
   }, [src, storageKey]);
 
   if (kind === "video") {
-    return <video controls src={resolvedSrc} />;
+    return <video controls src={resolvedSrc} className={className} />;
   }
-  return <img src={resolvedSrc} alt={alt} />;
+  return <img src={resolvedSrc} alt={alt} className={className} />;
 }

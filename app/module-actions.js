@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { randomUUID } from "crypto";
 import { createClient } from "@/lib/supabase/server";
 
 async function currentUser() {
@@ -86,19 +85,7 @@ export async function createGroup(formData) {
 export async function createPost(formData) {
   const { supabase, user } = await currentUser();
   const body = String(formData.get("body") || "").trim();
-  const media = formData.get("media");
-  let imageUrl = null;
-  if (media && typeof media !== "string" && media.size > 0) {
-    const path = `${user.id}/${randomUUID()}-${media.name}`;
-    const { error: uploadError } = await supabase.storage
-      .from("post-media")
-      .upload(path, Buffer.from(await media.arrayBuffer()), {
-        contentType: media.type,
-        upsert: false
-      });
-    if (uploadError) throw new Error(uploadError.message);
-    imageUrl = path;
-  }
+  const imageUrl = String(formData.get("media_key") || "") || null;
   if (!body && !imageUrl) throw new Error("Write something or attach media");
   const { error } = await supabase.from("posts").insert({
     user_id: user.id,
@@ -145,19 +132,7 @@ export async function addPostComment(formData) {
 export async function createStatus(formData) {
   const { supabase, user } = await currentUser();
   const body = String(formData.get("body") || "").trim();
-  const media = formData.get("media");
-  let mediaUrl = null;
-  if (media && typeof media !== "string" && media.size > 0) {
-    const path = `${user.id}/${randomUUID()}-${media.name}`;
-    const { error: uploadError } = await supabase.storage
-      .from("story-media")
-      .upload(path, Buffer.from(await media.arrayBuffer()), {
-        contentType: media.type,
-        upsert: false
-      });
-    if (uploadError) throw new Error(uploadError.message);
-    mediaUrl = path;
-  }
+  const mediaUrl = String(formData.get("media_key") || "") || null;
   if (!body && !mediaUrl) throw new Error("Add a message or media");
   const { error } = await supabase.from("stories").insert({
     user_id: user.id,
@@ -212,28 +187,13 @@ export async function updateProfile(formData) {
   const status = String(formData.get("status") || "").trim();
   const theme = String(formData.get("theme") || "system");
   const fontFamily = String(formData.get("font_family") || "system");
-  const avatar = formData.get("avatar");
-  let avatarUrl;
-  if (avatar && typeof avatar !== "string" && avatar.size > 0) {
-    if (!avatar.type.startsWith("image/")) throw new Error("Choose an image file");
-    if (avatar.size > 5 * 1024 * 1024) throw new Error("Profile image must be under 5 MB");
-    const extension = avatar.name.split(".").pop()?.toLowerCase() || "jpg";
-    const path = `${user.id}/avatar.${extension}`;
-    const { error: uploadError } = await supabase.storage
-      .from("avatars")
-      .upload(path, Buffer.from(await avatar.arrayBuffer()), {
-        contentType: avatar.type,
-        upsert: true
-      });
-    if (uploadError) throw new Error(uploadError.message);
-    avatarUrl = supabase.storage.from("avatars").getPublicUrl(path).data.publicUrl;
-  }
+  const avatarKey = String(formData.get("avatar_key") || "");
   const { error } = await supabase.from("profiles").update({
     name,
     status,
     theme,
     font_family: fontFamily,
-    ...(avatarUrl ? { avatar_url: avatarUrl } : {})
+    ...(avatarKey ? { avatar_url: avatarKey } : {})
   }).eq("id", user.id);
   if (error) throw new Error(error.message);
   revalidatePath("/settings");
