@@ -1,0 +1,4 @@
+import Link from "next/link";
+import AuthCard from "@/components/AuthCard";
+import { signInOrCreate } from "@/app/actions";
+export default async function LoginPage({searchParams}){const{error,notice}=await searchParams;return <AuthCard title="Log in" description="Use your username and password. A new username creates an account automatically." action={signInOrCreate} error={error} footer={<div className="auth-links"><Link href="/forgot-password">Forgot password?</Link><Link href="/register">Create account with email</Link></div>}><div className="field"><label htmlFor="username">Username</label><input id="username" name="username" pattern="[A-Za-z0-9_]{3,32}" required/></div><div className="field"><label htmlFor="password">Password</label><input id="password" name="password" type="password" minLength={6} required/></div>{notice&&<p className="auth-notice" role="status">{notice}</p>}</AuthCard>}

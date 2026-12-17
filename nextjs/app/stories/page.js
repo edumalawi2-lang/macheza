@@ -1,0 +1,3 @@
+import ModulePage from "@/components/ModulePage";
+import { createClient } from "@/lib/supabase/server";
+export default async function StoriesPage(){const supabase=await createClient();const{data:stories}=await supabase.from("stories").select("id,body,profiles(name)").gt("expires_at",new Date().toISOString()).order("created_at",{ascending:false});return <ModulePage active="/stories" title="Stories" description="Recent 24-hour stories."><div className="grid">{stories?.map(s=><article className="tile" key={s.id}><h3>{s.profiles?.name||"MUDZI member"}</h3><p>{s.body}</p></article>)}</div></ModulePage>}

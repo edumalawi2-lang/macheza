@@ -1,0 +1,4 @@
+import ModulePage from "@/components/ModulePage";
+import { createClient } from "@/lib/supabase/server";
+import { updatePrivacy } from "@/app/module-actions";
+export default async function PrivacyPage(){const supabase=await createClient();const{data:{user}}=await supabase.auth.getUser();const{data:p}=await supabase.from("privacy_settings").select("*").eq("user_id",user.id).maybeSingle();return <ModulePage active="/privacy" title="Privacy" description="Choose who can see your presence."><form className="auth-form" action={updatePrivacy}><div className="field"><label htmlFor="last_seen_visibility">Last seen visibility</label><select id="last_seen_visibility" name="last_seen_visibility" defaultValue={p?.last_seen_visibility||"contacts"}><option value="everyone">Everyone</option><option value="contacts">Contacts</option><option value="nobody">Nobody</option></select></div><button className="btn" type="submit">Save privacy settings</button></form></ModulePage>}

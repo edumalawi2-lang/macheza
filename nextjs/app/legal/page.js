@@ -1,0 +1,2 @@
+import PageCard from "@/components/PageCard";
+export default function LegalPage(){return <PageCard title="Terms and privacy" description="MUDZI keeps private data protected by Supabase Row Level Security."><h2>Terms</h2><p>Use MUDZI respectfully and do not upload unlawful or harmful content.</p><h2>Privacy</h2><p>Private conversations and profile data are authorised by database policies.</p></PageCard>}

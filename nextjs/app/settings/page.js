@@ -1,0 +1,4 @@
+import ModulePage from "@/components/ModulePage";
+import { createClient } from "@/lib/supabase/server";
+import { updateProfile } from "@/app/module-actions";
+export default async function SettingsPage(){const supabase=await createClient();const{data:{user}}=await supabase.auth.getUser();const{data:p}=await supabase.from("profiles").select("*").eq("id",user.id).single();return <ModulePage active="/settings" title="Settings" description="Manage profile and account preferences."><form className="auth-form" action={updateProfile}><div className="field"><label htmlFor="name">Display name</label><input id="name" name="name" defaultValue={p?.name} required/></div><div className="field"><label htmlFor="status">Status</label><input id="status" name="status" defaultValue={p?.status||""}/></div><button className="btn" type="submit">Save profile</button></form></ModulePage>}

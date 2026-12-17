@@ -1,0 +1,4 @@
+import ModulePage from "@/components/ModulePage";
+import { createClient } from "@/lib/supabase/server";
+import { createPost } from "@/app/module-actions";
+export default async function PostsPage(){const supabase=await createClient();const{data:posts}=await supabase.from("posts").select("id,body,profiles(name)").is("deleted_at",null).order("created_at",{ascending:false}).limit(30);return <ModulePage active="/posts" title="Posts" description="Share updates with the MUDZI community."><form className="auth-form" action={createPost}><div className="field"><label htmlFor="body">What is happening?</label><textarea id="body" name="body" rows="4" required/></div><button className="btn" type="submit">Publish</button></form><div className="grid" style={{marginTop:"2rem"}}>{posts?.map(p=><article className="tile" key={p.id}><h3>{p.profiles?.name||"MUDZI member"}</h3><p>{p.body}</p></article>)}</div></ModulePage>}
