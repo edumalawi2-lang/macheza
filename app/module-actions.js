@@ -52,6 +52,26 @@ export async function createDirectConversation(formData) {
   if (!targetId || targetId === user.id) throw new Error("Choose a valid person");
   const { data: target } = await supabase.from("profiles").select("name").eq("id", targetId).single();
   if (!target) throw new Error("Person not found");
+  const { data: ownMemberships } = await supabase
+    .from("conversation_members")
+    .select("conversation_id,conversations(type)")
+    .eq("user_id", user.id);
+  const directIds = (ownMemberships || [])
+    .filter((item) => item.conversations?.type === "direct")
+    .map((item) => item.conversation_id);
+  if (directIds.length) {
+    const { data: targetMemberships } = await supabase
+      .from("conversation_members")
+      .select("conversation_id")
+      .eq("user_id", targetId)
+      .in("conversation_id", directIds);
+    const existingId = targetMemberships?.[0]?.conversation_id;
+    if (existingId) {
+      revalidatePath("/messages");
+      revalidatePath("/friends");
+      redirect(`/dm?conversation=${existingId}`);
+    }
+  }
   const { data: conversation, error } = await supabase
     .from("conversations")
     .insert({ type: "direct", name: target.name, created_by: user.id })

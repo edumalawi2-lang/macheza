@@ -1,5 +1,6 @@
 import Link from "next/link";
 import AuthCard from "@/components/AuthCard";
+import PasswordField from "@/components/PasswordField";
 import { signUp } from "@/app/actions";
 
 export default function RegisterPage() {
@@ -12,7 +13,7 @@ export default function RegisterPage() {
     >
       <div className="field"><label htmlFor="username">Username</label><input id="username" name="username" pattern="[A-Za-z0-9_]{3,32}" required /></div>
       <div className="field"><label htmlFor="email">Email <span className="optional-label">(optional)</span></label><input id="email" name="email" type="email" autoComplete="email" /></div>
-      <div className="field"><label htmlFor="password">Password</label><input id="password" name="password" type="password" minLength={6} required /></div>
+      <PasswordField autoComplete="new-password" />
     </AuthCard>
   );
 }

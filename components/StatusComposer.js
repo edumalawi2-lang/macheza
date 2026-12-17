@@ -3,8 +3,10 @@
 import { useState } from "react";
 import { createStatus } from "@/app/module-actions";
 import { saveDeviceMedia } from "@/lib/local-media";
+import DeviceMedia from "@/components/DeviceMedia";
+import { Camera, Plus } from "lucide-react";
 
-export default function StatusComposer() {
+export default function StatusComposer({ profile }) {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -33,11 +35,27 @@ export default function StatusComposer() {
   }
 
   return (
-    <form className="auth-form" onSubmit={submit} encType="multipart/form-data">
-      <div className="field"><label htmlFor="body">Status message</label><textarea id="body" name="body" rows="3" /></div>
-      <div className="field"><label htmlFor="media">Photo or video</label><input id="media" name="media" type="file" accept="image/*,video/*" /></div>
+    <form className="status-composer" onSubmit={submit} encType="multipart/form-data">
+      <div className="status-my-row">
+        <div className="status-my-avatar">
+          {profile?.avatar_url
+            ? <DeviceMedia src={profile.avatar_url} storageKey={profile.avatar_url} alt="" />
+            : <span>{profile?.name?.slice(0, 1)?.toUpperCase() || "M"}</span>}
+          <i><Plus size={14} /></i>
+        </div>
+        <div className="status-composer-copy">
+          <strong>My status</strong>
+          <div className="status-composer-input">
+            <input name="body" placeholder="Add a text status" aria-label="Status message" />
+            <button className="btn" type="submit" disabled={saving}>{saving ? "Adding..." : "Add"}</button>
+          </div>
+          <label className="status-photo-button" htmlFor="status-media">
+            <Camera size={16} /> Add photo or video
+          </label>
+          <input id="status-media" name="media" type="file" accept="image/*,video/*" hidden />
+        </div>
+      </div>
       {error && <p className="media-vault-error">{error}</p>}
-      <button className="btn" type="submit" disabled={saving}>{saving ? "Adding..." : "Add status"}</button>
     </form>
   );
 }

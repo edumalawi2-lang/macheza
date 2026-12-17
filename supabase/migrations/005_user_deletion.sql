@@ -45,3 +45,19 @@ alter table public.post_comments
     foreign key (parent_id)
     references public.post_comments(id)
     on delete set null;
+
+-- Remove stale direct-chat memberships when a profile is deleted.
+delete from public.conversation_members cm
+where not exists (
+  select 1
+  from public.profiles p
+  where p.id = cm.user_id
+);
+
+delete from public.conversations c
+where c.type = 'direct'
+  and (
+    select count(*)
+    from public.conversation_members cm
+    where cm.conversation_id = c.id
+  ) < 2;

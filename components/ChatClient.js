@@ -2,6 +2,16 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import {
+  ArrowLeft,
+  CheckCheck,
+  Mic,
+  MoreVertical,
+  Paperclip,
+  Send,
+  Smile,
+  X
+} from "lucide-react";
 import { getDeviceMedia, saveDeviceMedia } from "@/lib/local-media";
 
 export default function ChatClient({ conversation, initialMessages, profile }) {
@@ -16,6 +26,19 @@ export default function ChatClient({ conversation, initialMessages, profile }) {
   const [replyTo, setReplyTo] = useState(null);
   const fileRef = useRef(null);
   const typingTimerRef = useRef(null);
+  const channelRef = useRef(null);
+  const typingSentRef = useRef(false);
+  const messagesEndRef = useRef(null);
+
+  useEffect(() => {
+    setMessages(initialMessages);
+    setTypingUsers([]);
+    setOnlineUsers([]);
+  }, [conversation?.id, initialMessages]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [messages]);
 
   useEffect(() => {
     if (!conversation) return undefined;
@@ -71,15 +94,19 @@ export default function ChatClient({ conversation, initialMessages, profile }) {
             .filter((item) => item.user_id !== profile.id)
         );
       })
-      .subscribe();
-
-    channel.track({
-      user_id: profile.id,
-      name: profile.name,
-      online_at: new Date().toISOString()
-    });
+      .subscribe(async (status) => {
+        if (status === "SUBSCRIBED") {
+          await channel.track({
+            user_id: profile.id,
+            name: profile.name,
+            online_at: new Date().toISOString()
+          });
+        }
+      });
+    channelRef.current = channel;
 
     return () => {
+      channelRef.current = null;
       supabase.removeChannel(channel);
     };
   }, [conversation, profile.id, profile.name, supabase]);
@@ -131,17 +158,29 @@ export default function ChatClient({ conversation, initialMessages, profile }) {
   }, [conversation, messages, profile.id, supabase]);
 
   function announceTyping() {
-    if (!conversation) return;
-    const channel = supabase.channel(`conversation:${conversation.id}`);
-    channel.send({
+    if (!conversation || !channelRef.current || typingSentRef.current) return;
+    typingSentRef.current = true;
+    channelRef.current.send({
       type: "broadcast",
       event: "typing",
       payload: { userId: profile.id, name: profile.name }
     });
+    const globalChannel = supabase.channel("mudzi-global-presence");
+    globalChannel.subscribe((status) => {
+      if (status !== "SUBSCRIBED") return;
+      globalChannel.send({
+        type: "broadcast",
+        event: "typing",
+        payload: { userId: profile.id, name: profile.name }
+      });
+      window.setTimeout(() => {
+        supabase.removeChannel(globalChannel);
+      }, 500);
+    });
     window.clearTimeout(typingTimerRef.current);
     typingTimerRef.current = window.setTimeout(() => {
-      supabase.removeChannel(channel);
-    }, 1000);
+      typingSentRef.current = false;
+    }, 900);
   }
 
   async function sendMessage(event) {
@@ -159,20 +198,46 @@ export default function ChatClient({ conversation, initialMessages, profile }) {
       attachmentKind = file.type || "file";
       await saveDeviceMedia(path, file);
     }
-    const { error } = await supabase.from("messages").insert({
+    const optimisticMessage = {
+      id: crypto.randomUUID(),
       conversation_id: conversation.id,
       sender_id: profile.id,
       body: text || (file ? file.name : ""),
       attachment_url: attachmentUrl,
       attachment_kind: attachmentKind,
       reply_to: replyTo?.id || null,
-      view_once: viewOnce
-    });
+      view_once: viewOnce,
+      created_at: new Date().toISOString()
+    };
+    setMessages((current) => [...current, optimisticMessage]);
+    const { data: inserted, error } = await supabase
+      .from("messages")
+      .insert({
+        conversation_id: optimisticMessage.conversation_id,
+        sender_id: optimisticMessage.sender_id,
+        body: optimisticMessage.body,
+        attachment_url: optimisticMessage.attachment_url,
+        attachment_kind: optimisticMessage.attachment_kind,
+        reply_to: optimisticMessage.reply_to,
+        view_once: optimisticMessage.view_once
+      })
+      .select("*")
+      .single();
+    if (inserted) {
+      setMessages((current) =>
+        current.map((item) => item.id === optimisticMessage.id ? inserted : item)
+      );
+    }
     setUploading(false);
     setReplyTo(null);
     setViewOnce(false);
     if (fileRef.current) fileRef.current.value = "";
-    if (error) setBody(text);
+    if (error) {
+      setMessages((current) =>
+        current.filter((item) => item.id !== optimisticMessage.id)
+      );
+      setBody(text);
+    }
   }
 
   async function react(messageId, reaction) {
@@ -194,7 +259,16 @@ export default function ChatClient({ conversation, initialMessages, profile }) {
     <section className="chat-main">
       <div className="chat-window">
         <header className="chat-header">
-          <div>
+          <a className="chat-back" href="/dm?conversation=none" aria-label="Back to chats">
+            <ArrowLeft size={21} />
+          </a>
+          <div className="chat-contact-avatar">
+            {conversation?.peer?.avatar_url
+              ? <img src={conversation.peer.avatar_url} alt="" />
+              : (conversation?.name || "M").slice(0, 1).toUpperCase()}
+            {onlineUsers.length > 0 && <i />}
+          </div>
+          <div className="chat-header-copy">
             <h1>{conversation?.name || "Select a conversation"}</h1>
             <p>
               {typingUsers.length
@@ -204,14 +278,15 @@ export default function ChatClient({ conversation, initialMessages, profile }) {
                   : "Offline"}
             </p>
           </div>
+          <button type="button" className="chat-header-action" aria-label="Chat options"><MoreVertical size={21} /></button>
         </header>
-        <div className="messages">
+        <div className="messages chat-background">
           {messages.map((message) => (
             <article
               className={`message ${message.sender_id === profile.id ? "mine" : "theirs"}`}
               key={message.id}
             >
-              {message.reply_to && <small>Replying to message {message.reply_to.slice(0, 8)}</small>}
+              {message.reply_to && <small className="message-reply">Replying to message</small>}
               {message.attachment_url && mediaUrls[message.attachment_url] && (
                 message.attachment_kind?.startsWith("image/")
                   ? <img src={mediaUrls[message.attachment_url]} alt="Shared media" />
@@ -219,7 +294,13 @@ export default function ChatClient({ conversation, initialMessages, profile }) {
                     ? <video controls src={mediaUrls[message.attachment_url]} />
                     : <a href={mediaUrls[message.attachment_url]} target="_blank" rel="noreferrer">Open attachment</a>
               )}
-              <p>{message.body}</p>
+              <div className="message-content">
+                <p>{message.body}</p>
+                <span className="message-meta">
+                  {new Date(message.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                  {message.sender_id === profile.id && <CheckCheck size={14} />}
+                </span>
+              </div>
               <div className="message-actions">
                 <button type="button" onClick={() => react(message.id, "❤️")}>❤️</button>
                 <button type="button" onClick={() => setReplyTo(message)}>Reply</button>
@@ -229,22 +310,26 @@ export default function ChatClient({ conversation, initialMessages, profile }) {
               </div>
             </article>
           ))}
+          <div ref={messagesEndRef} />
         </div>
         {conversation && (
           <form onSubmit={sendMessage} className="composer">
-            {replyTo && <div className="reply-preview">Replying to {replyTo.body}<button type="button" onClick={() => setReplyTo(null)}>×</button></div>}
+            {replyTo && <div className="reply-preview"><div><strong>Replying</strong><p>{replyTo.body}</p></div><button type="button" onClick={() => setReplyTo(null)} aria-label="Cancel reply"><X size={17} /></button></div>}
             <input ref={fileRef} type="file" accept="image/*,video/*,audio/*,.pdf,.doc,.docx" hidden />
-            <button type="button" className="icon-button" onClick={() => fileRef.current?.click()} aria-label="Attach media">＋</button>
+            <button type="button" className="composer-icon" onClick={() => fileRef.current?.click()} aria-label="Attach media"><Paperclip size={20} /></button>
+            <button type="button" className="composer-icon composer-smile" aria-label="Emoji"><Smile size={20} /></button>
             <input
               value={body}
               onChange={(event) => {
                 setBody(event.target.value);
                 announceTyping();
               }}
-              placeholder="Write a message..."
+              placeholder="Message"
             />
-            <label className="view-once"><input type="checkbox" checked={viewOnce} onChange={(event) => setViewOnce(event.target.checked)} /> View once</label>
-            <button className="btn" type="submit" disabled={uploading}>{uploading ? "Sending..." : "Send"}</button>
+            <label className="view-once" title="View once"><input type="checkbox" checked={viewOnce} onChange={(event) => setViewOnce(event.target.checked)} /> 1×</label>
+            <button className="composer-send" type="submit" disabled={uploading} aria-label={body.trim() ? "Send message" : "Record voice message"}>
+              {body.trim() || fileRef.current?.files?.[0] ? <Send size={19} /> : <Mic size={19} />}
+            </button>
           </form>
         )}
       </div>
