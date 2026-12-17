@@ -212,14 +212,32 @@ export async function updateProfile(formData) {
   const status = String(formData.get("status") || "").trim();
   const theme = String(formData.get("theme") || "system");
   const fontFamily = String(formData.get("font_family") || "system");
+  const avatar = formData.get("avatar");
+  let avatarUrl;
+  if (avatar && typeof avatar !== "string" && avatar.size > 0) {
+    if (!avatar.type.startsWith("image/")) throw new Error("Choose an image file");
+    if (avatar.size > 5 * 1024 * 1024) throw new Error("Profile image must be under 5 MB");
+    const extension = avatar.name.split(".").pop()?.toLowerCase() || "jpg";
+    const path = `${user.id}/avatar.${extension}`;
+    const { error: uploadError } = await supabase.storage
+      .from("avatars")
+      .upload(path, Buffer.from(await avatar.arrayBuffer()), {
+        contentType: avatar.type,
+        upsert: true
+      });
+    if (uploadError) throw new Error(uploadError.message);
+    avatarUrl = supabase.storage.from("avatars").getPublicUrl(path).data.publicUrl;
+  }
   const { error } = await supabase.from("profiles").update({
     name,
     status,
     theme,
-    font_family: fontFamily
+    font_family: fontFamily,
+    ...(avatarUrl ? { avatar_url: avatarUrl } : {})
   }).eq("id", user.id);
   if (error) throw new Error(error.message);
   revalidatePath("/settings");
+  revalidatePath("/profile");
 }
 
 export async function updatePrivacy(formData) {
